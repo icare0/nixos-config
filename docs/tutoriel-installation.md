@@ -55,49 +55,17 @@ Vous pouvez tout faire directement depuis la clé USB, sans avoir besoin d'un au
     ```
 
 5.  **Créez le fichier de configuration principal (`default.nix`) :**
-    Dans `machines/mon-pc`, créez un fichier `default.nix` avec ce contenu de base (adaptez selon vos besoins) :
+    Vous n'avez pas besoin de tout écrire à la main ! Le plus simple est de copier la configuration d'une machine existante similaire à la vôtre (par exemple, `legion` pour un ordinateur portable, ou `chad` pour une tour) et de l'adapter.
 
-    ```nix
-    {
-      inputs,
-      outputs,
-      lib,
-      config,
-      pkgs,
-      ...
-    }: {
-      imports = [
-        # Inclure la configuration matérielle générée
-        ./hardware-configuration.nix
-      ];
-
-      # Version d'état (ne pas changer sauf si vous savez ce que vous faites)
-      dc-tec.stateVersion = "24.05";
-
-      # Informations utilisateur
-      dc-tec.user = {
-        name = "votre-nom-d-utilisateur";
-        fullName = "Votre Nom Complet";
-        email = "votre@email.com";
-      };
-
-      # Activer les modules souhaités (Bureau, développement, etc.)
-      dc-tec = {
-        desktop.enable = true; # Activer l'environnement de bureau
-        development = {
-          enable = true;
-          languages = {
-            go.enable = true;
-            python.enable = true;
-            nodejs.enable = true;
-          };
-        };
-      };
-
-      # Nom d'hôte de la machine sur le réseau
-      networking.hostName = "mon-pc";
-    }
+    ```bash
+    # Exemple : copier la base de 'legion'
+    cp machines/legion/default.nix machines/mon-pc/default.nix
     ```
+
+    Ensuite, éditez le fichier `machines/mon-pc/default.nix` avec votre éditeur préféré (`nano` ou `vim`) pour :
+    1. Vérifier que l'importation pointe bien vers `./hardware-configuration.nix`.
+    2. Modifier `networking.hostName = "mon-pc";`.
+    3. Ajuster les modules que vous souhaitez activer ou désactiver (comme `dc-tec.desktop.enable` etc.).
 
 6.  **Déclarer la machine dans le `flake.nix` :**
     Ouvrez le fichier `flake.nix` à la racine du dépôt. Trouvez la section `nixosConfigurations` et ajoutez votre machine :
