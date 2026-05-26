@@ -21,13 +21,5 @@
     # 4. Network Anonymization (MAC Randomization)
     networking.networkmanager.wifi.macAddress = "random";
     networking.networkmanager.ethernet.macAddress = "random";
-
-    # 5. Base pentesting packages (can be expanded in devShells or per-user config)
-    environment.systemPackages = with pkgs; [
-      nmap
-      wireshark
-      metasploit
-      tcpdump
-    ];
   };
 }
