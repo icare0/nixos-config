@@ -24,33 +24,37 @@ Cette configuration utilise ZFS (avec impermanence en option) et sops-nix pour l
 
 ---
 
-## Étape 2 : Préparer la configuration matérielle (depuis le nouveau PC)
+## Étape 2 : Partitionnement et préparation des fichiers (depuis le Live USB)
 
-Avant d'installer, nous devons générer la configuration matérielle spécifique à votre nouveau PC.
+Vous pouvez tout faire directement depuis la clé USB, sans avoir besoin d'un autre PC. Nix nécessite cependant que tous les fichiers utilisés par un Flake soient suivis par Git.
 
-1.  Générez la configuration matérielle par défaut de NixOS :
+1.  **Partitionnement et montage :**
+    **C'est une étape critique avant de générer la configuration matérielle.**
+    Vous devez partitionner votre disque et monter les partitions sous `/mnt`.
+    Si vous utilisez ZFS avec impermanence (comme pour `chad`), utilisez vos scripts ou procédures habituelles de partitionnement. Si vous utilisez l'installateur graphique de l'ISO NixOS, vous pouvez le laisser partitionner et monter les disques pour vous.
+
+2.  **Cloner votre dépôt :**
+    Une fois les disques montés sous `/mnt`, clonez votre dépôt.
     ```bash
-    nixos-generate-config --show-hardware-config > hardware-configuration.nix
-    ```
-    *(Gardez ce fichier de côté, nous allons devoir l'intégrer à notre dépôt principal).*
-
----
-
-## Étape 3 : Créer la nouvelle machine dans le dépôt (depuis un PC existant ou via chroot)
-
-Il est plus facile de préparer les fichiers sur votre PC actuel (celui où vous avez déjà cloné ce dépôt), puis de pousser les changements.
-
-1.  **Créez le dossier de la machine :**
-    Allez dans le dossier racine de votre dépôt (là où se trouve `flake.nix`) et créez un dossier pour votre nouvelle machine (ex: `mon-pc`).
-    ```bash
-    mkdir machines/mon-pc
-    cd machines/mon-pc
+    mkdir -p /mnt/etc/nixos/flake
+    git clone https://github.com/VOTRE_UTILISATEUR/VOTRE_DEPOT.git /mnt/etc/nixos/flake
+    cd /mnt/etc/nixos/flake
     ```
 
-2.  **Ajoutez la configuration matérielle :**
-    Copiez le contenu du fichier `hardware-configuration.nix` généré à l'Étape 2 dans ce dossier `machines/mon-pc/hardware-configuration.nix`.
+3.  **Créer le dossier de la nouvelle machine :**
+    Créez un dossier pour votre nouvelle machine (ex: `mon-pc`).
+    ```bash
+    mkdir -p machines/mon-pc
+    ```
 
-3.  **Créez le fichier de configuration principal (`default.nix`) :**
+4.  **Générer la configuration matérielle :**
+    Une fois les partitions montées sous `/mnt`, générez la configuration spécifique à votre nouveau matériel (les montages seront détectés automatiquement) :
+    ```bash
+    nixos-generate-config --root /mnt --dir /tmp/nixos
+    cp /tmp/nixos/hardware-configuration.nix machines/mon-pc/
+    ```
+
+5.  **Créez le fichier de configuration principal (`default.nix`) :**
     Dans `machines/mon-pc`, créez un fichier `default.nix` avec ce contenu de base (adaptez selon vos besoins) :
 
     ```nix
@@ -95,7 +99,7 @@ Il est plus facile de préparer les fichiers sur votre PC actuel (celui où vous
     }
     ```
 
-4.  **Déclarer la machine dans le `flake.nix` :**
+6.  **Déclarer la machine dans le `flake.nix` :**
     Ouvrez le fichier `flake.nix` à la racine du dépôt. Trouvez la section `nixosConfigurations` et ajoutez votre machine :
 
     ```nix
@@ -112,11 +116,15 @@ Il est plus facile de préparer les fichiers sur votre PC actuel (celui où vous
     };
     ```
 
-5.  **Poussez (commit) ces changements sur votre dépôt Git.** (Nix requiert que les fichiers soient trackés par Git).
+7.  **Ajouter les fichiers à Git :**
+    **C'est une étape cruciale !** Nix Flakes ignore les fichiers qui ne sont pas dans Git. Vous n'avez pas besoin de commit, mais vous devez les ajouter à l'index Git :
+    ```bash
+    git add .
+    ```
 
 ---
 
-## Étape 4 : Gestion des Secrets avec SOPS (Obligatoire)
+## Étape 3 : Gestion des Secrets avec SOPS (Obligatoire)
 
 Cette configuration utilise SOPS pour chiffrer les secrets (mots de passe, clés SSH). Vous devez générer une clé pour votre nouvelle machine.
 
@@ -147,40 +155,33 @@ Cette configuration utilise SOPS pour chiffrer les secrets (mots de passe, clés
               - *mon_pc_key
     ```
 
-4.  **Mettre à jour les secrets (sur votre PC principal) :**
+4.  **Mettre à jour les secrets :**
     Pour que la nouvelle machine puisse lire les secrets, mettez à jour le fichier chiffré :
     ```bash
     sops updatekeys secrets/secrets.yaml
     ```
-    Poussez (commit) les modifications de `.sops.yaml` et `secrets/secrets.yaml` sur votre dépôt.
+    N'oubliez pas d'ajouter les modifications à Git :
+    ```bash
+    git add .sops.yaml secrets/secrets.yaml
+    ```
 
 ---
 
-## Étape 5 : Installation finale sur le nouveau PC
+## Étape 4 : Installation finale
 
-Maintenant que votre dépôt est prêt et contient la configuration de `mon-pc`, nous pouvons procéder à l'installation.
+Maintenant que votre dépôt local est prêt et contient la configuration de `mon-pc`, nous pouvons procéder à l'installation.
 
-1.  **Partitionnement :**
-    Si vous utilisez ZFS avec impermanence comme les machines `chad` ou `legion`, vous devrez partitionner votre disque manuellement ou utiliser un script adapté (référez-vous aux fichiers existants de ces machines). Si vous utilisez un partitionnement classique (ext4/btrfs), assurez-vous qu'il est bien reflété dans `hardware-configuration.nix`.
-    *Si vous utilisez l'installateur graphique de l'ISO NixOS, vous pouvez le laisser partitionner et monter les disques, puis générer le `hardware-configuration.nix` après le partitionnement.*
-
-2.  **Cloner votre dépôt sur la clé USB :**
-    Sur le nouveau PC (toujours dans l'environnement Live USB) :
+1.  **Lancer l'installation (Flake) :**
+    Exécutez la commande d'installation en pointant vers la configuration locale de votre nouvelle machine (`mon-pc`) :
     ```bash
-    git clone https://github.com/VOTRE_UTILISATEUR/VOTRE_DEPOT.git /mnt/etc/nixos/flake
-    cd /mnt/etc/nixos/flake
-    ```
-
-3.  **Lancer l'installation (Flake) :**
-    Exécutez la commande d'installation en pointant vers la configuration de votre nouvelle machine (`mon-pc`) :
-    ```bash
+    # Assurez-vous d'être dans le dossier de votre dépôt cloné
     nixos-install --flake .#mon-pc
     ```
 
-4.  **Mot de passe root et utilisateur :**
+2.  **Mot de passe root et utilisateur :**
     L'installateur vous demandera de définir un mot de passe pour l'utilisateur root. Les mots de passe utilisateurs sont gérés par SOPS (assurez-vous d'avoir configuré les mots de passe dans `secrets/secrets.yaml`).
 
-5.  **Redémarrage :**
+3.  **Redémarrage :**
     Une fois l'installation terminée sans erreur, retirez la clé USB et redémarrez :
     ```bash
     reboot
@@ -188,11 +189,11 @@ Maintenant que votre dépôt est prêt et contient la configuration de `mon-pc`,
 
 ---
 
-## Étape 6 : Post-Installation
+## Étape 5 : Post-Installation
 
 1.  **Connectez-vous** avec votre utilisateur.
 2.  **Restauration de la clé SOPS :**
-    Pour que le système puisse lire les secrets à l'avenir, vous devez replacer la clé privée `keys.txt` générée à l'Étape 4 dans le dossier `/home/votre-utilisateur/.config/sops/age/keys.txt`.
+    Pour que le système puisse lire les secrets à l'avenir, vous devez replacer la clé privée `keys.txt` générée à l'Étape 3 dans le dossier `/home/votre-utilisateur/.config/sops/age/keys.txt`.
 3.  **Mises à jour futures :**
     Maintenant que le système est installé, pour appliquer de nouvelles modifications de votre Flake, vous pouvez utiliser l'utilitaire `nh` (s'il est configuré) ou la commande standard :
     ```bash
