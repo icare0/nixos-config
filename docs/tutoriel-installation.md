@@ -173,3 +173,23 @@ Maintenant que votre dépôt local est prêt et contient la configuration de `mo
     ```
 
 Félicitations, votre nouveau PC tourne sous NixOS avec votre configuration centralisée !
+
+---
+
+## Problèmes fréquents (Troubleshooting)
+
+Si vous rencontrez des erreurs lors de l'installation ou de la génération (`nixos-install` ou `nixos-rebuild`), voici les causes les plus courantes :
+
+1.  **Fichiers introuvables / Erreur de Flake :**
+    *   **Cause :** Vous avez créé `hardware-configuration.nix` et `default.nix`, mais vous ne les avez pas ajoutés à Git. Nix Flake ne "voit" que les fichiers suivis par Git.
+    *   **Solution :** Tapez toujours `git add .` à la racine de votre dépôt après avoir ajouté de nouveaux fichiers.
+
+2.  **Conflits de versions Nix (inputs) :**
+    *   **Symptôme :** Erreurs cryptiques indiquant des conflits de versions, ou des paquets qui ne correspondent pas.
+    *   **Cause :** Les `inputs` de votre `flake.nix` pointent vers des commits anciens, ou un sous-module utilise une version de `nixpkgs` différente de la vôtre.
+    *   **Solution :** Mettez à jour vos inputs avec la commande `nix flake update`. Si le problème persiste pour un module spécifique, assurez-vous que `inputs.nixpkgs.follows = "nixpkgs";` est bien présent pour ce module dans `flake.nix`.
+
+3.  **Impossible de déchiffrer les secrets SOPS :**
+    *   **Symptôme :** Erreurs "failed to decrypt" lors du build.
+    *   **Cause :** La clé générée à l'étape 3 n'est pas correctement configurée dans `.sops.yaml`, ou vous avez oublié de faire `sops updatekeys secrets/secrets.yaml`.
+    *   **Solution :** Vérifiez `.sops.yaml`, relancez `sops updatekeys`, puis n'oubliez pas de `git add .sops.yaml secrets/secrets.yaml`.
