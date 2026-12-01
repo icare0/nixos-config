@@ -6,6 +6,7 @@
   imports = [
     ./connectivity
     ./desktop
+    ./security
     ./services
     ./storage
     ./system.nix
